@@ -1,6 +1,5 @@
 const SUPABASE_URL = 'https://hxilxraraguokekpglkv.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_NUhSTK3wRybCSLuHtrAIEg_4hYwArBy';
-const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
 
 window.sb = null;
 if (
