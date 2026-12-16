@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Адмін-панель — Моноліт</title>
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Montserrat:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .admin-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+    .stat-card strong { display: block; font-size: 26px; color: var(--accent); margin-top: 4px; }
+    .admin-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .table-wrap { overflow-x: auto; }
+    .status-select { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font-family: inherit; }
+    .login-box { max-width: 420px; margin: 48px auto; }
+    .warn-box { background: rgba(249,115,22,0.12); border: 1px solid var(--accent); border-radius: 8px; padding: 14px; margin-bottom: 16px; font-size: 14px; }
+    .prod-mini { display: flex; align-items: center; gap: 10px; }
+    .prod-mini img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; }
+    @media (max-width: 700px) { .admin-stats { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container header-top">
+      <a href="index.html" class="logo">
+        <img src="images/logo.svg" alt="Моноліт" width="34" height="34">
+        <span>Моноліт <small class="muted" style="font-size:14px">Admin</small></span>
+      </a>
+      <div class="header-actions">
+        <button class="icon-btn" id="theme-toggle" title="Змінити тему">🌙</button>
+        <a href="index.html" class="btn-outline">← На сайт</a>
+        <button class="btn-accent" id="logout-btn" style="display:none">Вийти</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="padding-top:24px">
+    <div id="config-warning" class="warn-box" style="display:none">
+      <strong>Supabase ще не підключено.</strong> Відкрий файл <code>js/supabase-config.js</code> і встав туди свої <code>SUPABASE_URL</code> та <code>SUPABASE_ANON_KEY</code> з кабінету Supabase.
+    </div>
+
+    <!-- Login View -->
+    <section id="login-section" class="card login-box">
+      <h2>Вхід в адмін-панель</h2>
+      <p class="muted" style="margin-top:6px">Використовуйте обліковий запис адміністратора Supabase Auth.</p>
+      <form id="login-form" class="form-stack">
+        <input type="email" id="admin-email" required placeholder="Email адміністратора">
+        <input type="password" id="admin-pass" required placeholder="Пароль">
+        <button type="submit" class="btn-accent">Увійти</button>
+      </form>
+    </section>
+
+    <!-- Dashboard View -->
+    <section id="dashboard-section" style="display:none">
+      <div class="admin-stats">
+        <div class="stat-card"><span class="muted">Нові замовлення</span><strong id="stat-new-orders">0</strong></div>
+        <div class="stat-card"><span class="muted">Загальна сума замовлень</span><strong id="stat-revenue">0 грн</strong></div>
+        <div class="stat-card"><span class="muted">Товарів у каталозі</span><strong id="stat-products">0</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-atab="orders">📦 Замовлення клієнтів</button>
+          <button class="tab-btn" data-atab="products">🛠️ Управління товарами</button>
+        </div>
+
+        <!-- Orders Tab -->
+        <div class="tab-panel active" id="atab-orders">
+          <div class="admin-bar">
+            <h3>Усі замовлення</h3>
+            <button class="btn-outline" id="refresh-orders">🔄 Оновити</button>
+          </div>
+          <div class="table-wrap" id="admin-orders-wrap">
+            <p class="muted">Завантаження...</p>
+          </div>
+        </div>
+
+        <!-- Products Tab -->
+        <div class="tab-panel" id="atab-products">
+          <div class="admin-bar">
+            <h3>Каталог товарів</h3>
+            <button class="btn-accent" id="add-product-btn">+ Додати товар</button>
+          </div>
+          <div class="table-wrap" id="admin-products-wrap">
+            <p class="muted">Завантаження...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Add/Edit Modal -->
+  <div class="modal-backdrop" id="prod-modal">
+    <div class="modal card" style="max-width:540px">
+      <div class="modal-head">
+        <h3 id="prod-modal-title">Новий товар</h3>
+        <button class="icon-btn" id="close-prod-modal">✕</button>
+      </div>
+      <form id="prod-form" class="form-stack">
+        <input type="hidden" id="pf-edit-id">
+        <input type="text" id="pf-name" required placeholder="Назва товару (напр. Цемент М500 25 кг)">
+        <div class="price-range">
+          <select id="pf-cat" required>
+            <option value="mix">Будівельні суміші</option>
+            <option value="tools">Електроінструмент</option>
+            <option value="paint">Фарби та оздоблення</option>
+            <option value="fast">Кріплення</option>
+            <option value="insulation">Утеплення та ГКЛ</option>
+          </select>
+          <input type="text" id="pf-brand" required placeholder="Бренд (напр. Knauf)">
+        </div>
+        <div class="price-range">
+          <input type="number" id="pf-price" required min="1" placeholder="Ціна (грн)">
+          <input type="number" id="pf-old-price" min="1" placeholder="Стара ціна (необов'язково)">
+        </div>
+        <div class="price-range">
+          <input type="text" id="pf-code" required placeholder="Артикул (напр. 10500)">
+          <input type="text" id="pf-badge" placeholder="Бейдж (Хіт / Новинка / -15%)">
+        </div>
+        <input type="url" id="pf-img" required placeholder="URL фото (напр. з Pexels)">
+        <textarea id="pf-desc" rows="3" placeholder="Короткий опис товару..."></textarea>
+        <button type="submit" class="btn-accent">Зберегти товар</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/products.js"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
